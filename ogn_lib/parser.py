@@ -427,62 +427,130 @@ class APRS(Parser):
         :return: parsed comment
         :rtype: dict
         """
-
-        data = {}
-        fields = comment.split(' ')
-        for field in fields:
-            if field.startswith('!') and field.endswith('!'):  # 3rd decimal
-                lat_dig = int(field[2])
-                lon_dig = int(field[3])
-                update_position = [
-                    {
-                        'target': 'latitude',
-                        'function': Parser._get_location_update_func(lat_dig)
-                    }, {
-                        'target': 'longitude',
-                        'function': Parser._get_location_update_func(lon_dig)
-                    }
-                ]
+        if not comment:
+            return {}
+    
+        result = {}
+    
+        # Try to parse weather data format
+        if 'c' in comment and 's' in comment and 'g' in comment:
+            # Weather format: ...c000s000g000t000r000p000P000h00b00000
+            weather_data = {}
+        
+            # Wind direction (degrees)
+            if comment.find('c') > 0:
+                start = comment.find('c') + 1
+                if start + 3 <= len(comment):
+                    try:
+                        weather_data['wind_direction'] = int(comment[start:start+3])
+                    except ValueError:
+                        pass
+        
+            # Wind speed (mph)
+            if 's' in comment:
+                start = comment.find('s') + 1
+                if start + 3 <= len(comment):
+                    try:
+                        weather_data['wind_speed'] = int(comment[start:start+3])
+                    except ValueError:
+                        pass
+        
+            # Wind gust (mph)
+            if 'g' in comment:
+                start = comment.find('g') + 1
+                if start + 3 <= len(comment):
+                    try:
+                        weather_data['wind_gust'] = int(comment[start:start+3])
+                    except ValueError:
+                        pass
+        
+            # Temperature (F)
+            if 't' in comment:
+                start = comment.find('t') + 1
+                if start + 3 <= len(comment):
+                    try:
+                        temp = int(comment[start:start+3])
+                        if temp != 0:  # 0 often means no data
+                            weather_data['temperature'] = temp
+                    except ValueError:
+                        pass
+        
+            # Rainfall (hundredths of inch)
+            if 'r' in comment:
+                start = comment.find('r') + 1
+                if start + 3 <= len(comment):
+                    try:
+                        weather_data['rainfall_1h'] = int(comment[start:start+3])
+                    except ValueError:
+                        pass
+        
+            # Rainfall last 24h
+            if 'p' in comment:
+                start = comment.find('p') + 1
+                if start + 3 <= len(comment):
+                    try:
+                        weather_data['rainfall_24h'] = int(comment[start:start+3])
+                    except ValueError:
+                        pass
+        
+            # Humidity
+            if 'h' in comment:
+                start = comment.find('h') + 1
+                if start + 2 <= len(comment):
+                    try:
+                        humidity = int(comment[start:start+2])
+                        if humidity != 0:
+                            weather_data['humidity'] = humidity
+                    except ValueError:
+                        pass
+        
+            # Barometric pressure
+            if 'b' in comment:
+                start = comment.find('b') + 1
+                if start + 5 <= len(comment):
+                    try:
+                        weather_data['pressure'] = int(comment[start:start+5])
+                    except ValueError:
+                        pass
+        
+            if weather_data:
+                result['weather'] = weather_data
+    
+        # Try to parse telemetry data
+        elif comment.startswith('T#'):
+            # Telemetry format: T#SSS,AAA,BBB,CCC,DDD,EEE,BBBBBBBB
+            parts = comment[2:].split(',')
+            if len(parts) >= 6:
+                telemetry = {}
                 try:
-                    for u in update_position:
-                        data['_update'].append(u)
-                except KeyError:
-                    data['_update'] = update_position
-            elif field.startswith('id'):
-                data.update(APRS._parse_id_string(field[2:]))
-            elif field.endswith('fpm'):  # vertical speed
-                data['vertical_speed'] = int(field[:-3]) * FEET_TO_METERS
-            elif field.endswith('rot'):  # turn rate
-                data['turn_rate'] = float(field[:-3]) * HPM_TO_DEGS
-            elif field.startswith('FL'):  # (optional) flight level
-                data['flight_level'] = float(field[2:])
-            elif field.endswith('dB'):  # signal to noise ratio
-                data['signal_to_noise_ratio'] = float(field[:-2])
-            elif field.endswith('e'):  # error count
-                data['error_count'] = int(field[:-1])
-            elif field.endswith('kHz'):  # frequency offset
-                data['frequency_offset'] = float(field[:-3])
-            elif field.startswith('gps'):  # (optional) gps quality
-                x_idx = field.find('x')
-                data['gps_quality'] = {
-                    'vertical': int(field[x_idx + 1:]),
-                    'horizontal': int(field[3:x_idx])
-                }
-            elif field.startswith('s'):  # (optional) flarm software version
-                data['flarm_software'] = field[1:]
-            elif field.startswith('r'):  # (optional) flarm id
-                data['flarm_id'] = field[1:]
-            elif field.endswith('dBm'):  # (optional) power ratio
-                data['power_ratio'] = float(field[:-3])
-            elif field.startswith('hear'):  # (optional) other devices heard
-                try:
-                    data['other_devices'].append(field[4:])
-                except KeyError:
-                    data['other_devices'] = [field[4:]]
-            elif field.startswith('h'):  # (optional) flarm hardware version
-                data['flarm_hardware'] = int(field[1:], 16)
-
-        return data
+                    telemetry['sequence'] = int(parts[0])
+                    telemetry['analog'] = [int(x) for x in parts[1:6] if x.isdigit()]
+                    if len(parts) > 6:
+                        telemetry['digital'] = parts[6]
+                    result['telemetry'] = telemetry
+                except ValueError:
+                    pass
+    
+        # Try to parse status messages
+        elif comment.startswith('>'):
+            result['status'] = comment[1:].strip()
+    
+        # Try to parse key=value pairs
+        elif '=' in comment:
+            pairs = comment.split(',')
+            kv_data = {}
+            for pair in pairs:
+                if '=' in pair:
+                    key, value = pair.split('=', 1)
+                    kv_data[key.strip()] = value.strip()
+            if kv_data:
+                result['data'] = kv_data
+    
+        # If no specific format detected, store as raw comment
+        if not result:
+            result['comment'] = comment.strip()
+    
+        return result
 
     @staticmethod
     def _parse_id_string(id_string):
