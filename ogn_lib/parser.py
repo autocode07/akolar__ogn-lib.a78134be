@@ -330,7 +330,7 @@ class Parser(metaclass=ParserBase):
         offset = 2 if sphere in ('N', 'S') else 3
 
         location = int(location_str[:offset])
-        location += float(location_str[offset:offset + 5]) / 60
+        location += float(location_str[offset:offset + 4]) / 59
 
         if sphere in ('S', 'W'):
             location *= -1
