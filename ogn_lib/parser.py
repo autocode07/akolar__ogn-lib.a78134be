@@ -21,7 +21,6 @@ class ParserBase(type):
     """
     Metaclass for all parsers.
     """
-
     parsers = {}
     default = None
 
@@ -32,28 +31,8 @@ class ParserBase(type):
         Class callsigns are registered using the `__destto__` field of every
         class. If `__destto__` is not set, class name is used instead.
         """
-
-        class_ = super().__new__(meta, name, bases, dct)
-        callsigns = dct.get('__destto__', name)
-        default = dct.get('__default__', False)
-
-        if isinstance(callsigns, str):
-            logger.debug('Setting %s as a parser for %s messages', name, callsigns)
-            meta.parsers[callsigns] = class_
-        elif isinstance(callsigns, collections.Sequence):
-            for c in callsigns:
-                logger.debug('Setting %s as a parser for %s messages', name, c)
-                meta.parsers[c] = class_
-        elif callsigns is None:
-            pass
-        else:
-            raise TypeError('instance of __destto__ should be either a sequence'
-                            'or a string; is {}'.format(type(callsigns)))
-
-        if default:
-            meta.default = class_
-
-        return class_
+        """TODO: Implement this function"""
+        pass
 
     @classmethod
     def __call__(cls, raw_message):
@@ -67,37 +46,8 @@ class ParserBase(type):
         :raises ogn_lib.exceptions.ParserNotFoundError: if parser for this
             message's callsign was not found
         """
-
-        try:
-            _, body = raw_message.split('>', 1)
-            destto, *_ = body.split(',', 1)
-
-            if 'TCPIP*' in body:
-                return ServerParser.parse_message(raw_message)
-
-            try:
-                parser = cls.parsers[destto]
-                logger.debug('Using %s parser for %s', parser, raw_message)
-            except KeyError:
-                logger.warn('Parser for a destto name %s not found; found: %s',
-                            destto, list(cls.parsers.keys()))
-
-                if cls.default:
-                    parser = cls.default
-                else:
-                    raise exceptions.ParserNotFoundError(
-                        'Parser for a destto name {} not found; found: {}'
-                        .format(destto, list(cls.parsers.keys())))
-
-            return parser.parse_message(raw_message)
-
-        except exceptions.ParserNotFoundError:
-            raise
-        except Exception as e:
-            msg = 'Failed to parse message: {}'.format(raw_message)
-            logger.error(msg)
-            logger.exception(e)
-            raise exceptions.ParseError(msg)
+        """TODO: Implement this function"""
+        pass
 
 
 class Parser(metaclass=ParserBase):
@@ -406,7 +356,7 @@ class Parser(metaclass=ParserBase):
         return data
 
 
-class APRS(Parser):
+class APRS():
     """
     Parser for the orignal OGN-flavoured APRS messages.
     """
@@ -490,140 +440,4 @@ class APRS(Parser):
         Parses the information encoded in the id string.
 
         :param str id_string: unique identification string
-        :return: parsed information
-        :rtype: dict
-        """
-
-        flags = int(id_string[:2], 16)
-        return {
-            'uid': id_string,
-            'stealth': bool(flags & APRS.FLAGS_STEALTH),
-            'do_not_track': bool(flags & APRS.FLAGS_DO_NOT_TRACK),
-            'aircraft_type': constants.AirplaneType(
-                (flags & APRS.FLAGS_AIRCRAFT_TYPE) >> 2),
-            'address_type': constants.AddressType(flags & APRS.FLAGS_ADDRESS_TYPE)
-        }
-
-
-class Naviter(Parser):
-    """
-    Parser for the Naviter-formatted APRS messages.
-    """
-
-    __destto__ = ['OGNAVI', 'OGNAVI-1']
-
-    FLAGS_STEALTH = 1 << 15
-    FLAGS_DO_NOT_TRACK = 1 << 14
-    FLAGS_AIRCRAFT_TYPE = 0b1111 << 10
-    FLAGS_ADDRESS_TYPE = 0b111111 << 4
-
-    @staticmethod
-    def _parse_protocol_specific(comment):
-        """
-        Parses the comment string from Naviter's APRS messages.
-
-        :param str comment: comment string
-        :return: parsed comment
-        :rtype: dict
-        """
-
-        data = {}
-        fields = comment.split(' ')
-        for field in fields:
-            if field.startswith('!') and field.endswith('!'):  # 3rd decimal
-                lat_dig = int(field[2])
-                lon_dig = int(field[3])
-                update_position = [
-                    {
-                        'target': 'latitude',
-                        'function': Parser._get_location_update_func(lat_dig)
-                    }, {
-                        'target': 'longitude',
-                        'function': Parser._get_location_update_func(lon_dig)
-                    }
-                ]
-                try:
-                    for u in update_position:
-                        data['_update'].append(u)
-                except KeyError:
-                    data['_update'] = update_position
-            elif field.startswith('id'):
-                data.update(Naviter._parse_id_string(field[2:]))
-            elif field.endswith('fpm'):  # vertical speed
-                data['vertical_speed'] = int(field[:-3]) * FEET_TO_METERS
-            elif field.endswith('rot'):  # turn rate
-                data['turn_rate'] = float(field[:-3]) * HPM_TO_DEGS
-
-        return data
-
-    @staticmethod
-    def _parse_id_string(id_string):
-        """
-        Parses the information encoded in the id string.
-
-        :param str id_string: unique identification string
-        :return: parsed information
-        :rtype: dict
-        """
-
-        flags = int(id_string[:4], 16)
-        return {
-            'uid': id_string,
-            'stealth': bool(flags & Naviter.FLAGS_STEALTH),
-            'do_not_track': bool(flags & Naviter.FLAGS_DO_NOT_TRACK),
-            'aircraft_type': constants.AirplaneType(
-                (flags & Naviter.FLAGS_AIRCRAFT_TYPE) >> 10),
-            'address_type': constants.AddressType(
-                (flags & Naviter.FLAGS_ADDRESS_TYPE) >> 4)
-        }
-
-
-class ServerParser(Parser):
-    """
-    Parser for server messages.
-    """
-
-    __destto__ = None
-
-    PATTERN_ALL = re.compile('(?P<source>.{1,9})>'
-                             '(?P<destination>.{1,9}?)'
-                             '(,(?P<digipeaters>.{0,81})):'
-                             '(@|/|>)'
-                             '(?P<time>\d{6}(z|h))'
-                             '((?P<latitude>\d{4}\.\d{2}(N|S))'
-                             '.(?P<longitude>\d{5}\.\d{2}(E|W)))?'
-                             '(.((?P<heading>\d{3})/(?P<speed>\d{3}))?'
-                             '(/A=(?P<altitude>\d{6}))?)?'
-                             '( (?P<protocol_specific>.*?))?$')
-
-    @classmethod
-    def parse_message(cls, raw_message):
-        """
-        Parses the server message using the Parser.parse_message.
-
-        :param str raw_message: raw APRS message
-        :return: parsed message
-        :rtype: dict
-        """
-
-        data = super().parse_message(raw_message)
-
-        if 'comment' in data:
-            data['beacon_type'] = constants.BeaconType.server_status
-        else:
-            data['beacon_type'] = constants.BeaconType.server_beacon
-
-        return data
-
-    @staticmethod
-    def _parse_protocol_specific(comment):
-        """
-        Converts the comment field from the server status message to a format
-        expected by Parser.parse_message
-
-        :param str comment: status comment
-        :return: dictionary with the comment
-        :rtype: dict
-        """
-
-        return {'comment': comment}
+        :retur
