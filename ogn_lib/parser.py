@@ -72,9 +72,6 @@ class ParserBase(type):
             _, body = raw_message.split('>', 1)
             destto, *_ = body.split(',', 1)
 
-            if 'TCPIP*' in body:
-                return ServerParser.parse_message(raw_message)
-
             try:
                 parser = cls.parsers[destto]
                 logger.debug('Using %s parser for %s', parser, raw_message)
