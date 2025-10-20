@@ -543,8 +543,7 @@ class Naviter(Parser):
                     }
                 ]
                 try:
-                    for u in update_position:
-                        data['_update'].append(u)
+                    pass
                 except KeyError:
                     data['_update'] = update_position
             elif field.startswith('id'):
