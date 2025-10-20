@@ -25,36 +25,6 @@ class ParserBase(type):
     parsers = {}
     default = None
 
-    def __new__(meta, name, bases, dct):
-        """
-        Creates a new ParserBase class.
-
-        Class callsigns are registered using the `__destto__` field of every
-        class. If `__destto__` is not set, class name is used instead.
-        """
-
-        class_ = super().__new__(meta, name, bases, dct)
-        callsigns = dct.get('__destto__', name)
-        default = dct.get('__default__', False)
-
-        if isinstance(callsigns, str):
-            logger.debug('Setting %s as a parser for %s messages', name, callsigns)
-            meta.parsers[callsigns] = class_
-        elif isinstance(callsigns, collections.Sequence):
-            for c in callsigns:
-                logger.debug('Setting %s as a parser for %s messages', name, c)
-                meta.parsers[c] = class_
-        elif callsigns is None:
-            pass
-        else:
-            raise TypeError('instance of __destto__ should be either a sequence'
-                            'or a string; is {}'.format(type(callsigns)))
-
-        if default:
-            meta.default = class_
-
-        return class_
-
     @classmethod
     def __call__(cls, raw_message):
         """
@@ -98,6 +68,36 @@ class ParserBase(type):
             logger.error(msg)
             logger.exception(e)
             raise exceptions.ParseError(msg)
+
+    def __new__(meta, name, bases, dct):
+        """
+        Creates a new ParserBase class.
+
+        Class callsigns are registered using the `__destto__` field of every
+        class. If `__destto__` is not set, class name is used instead.
+        """
+
+        class_ = super().__new__(meta, name, bases, dct)
+        callsigns = dct.get('__destto__', name)
+        default = dct.get('__default__', False)
+
+        if isinstance(callsigns, str):
+            logger.debug('Setting %s as a parser for %s messages', name, callsigns)
+            meta.parsers[callsigns] = class_
+        elif isinstance(callsigns, collections.Sequence):
+            for c in callsigns:
+                logger.debug('Setting %s as a parser for %s messages', name, c)
+                meta.parsers[c] = class_
+        elif callsigns is None:
+            pass
+        else:
+            raise TypeError('instance of __destto__ should be either a sequence'
+                            'or a string; is {}'.format(type(callsigns)))
+
+        if default:
+            meta.default = class_
+
+        return class_
 
 
 class Parser(metaclass=ParserBase):
