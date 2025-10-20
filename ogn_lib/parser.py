@@ -314,30 +314,6 @@ class Parser(metaclass=ParserBase):
         return full_ts
 
     @staticmethod
-    def _parse_location(location_str):
-        """
-        Parses the location string and returns a signed decimal position.
-
-        :param location_str: location string in the standard APRS format
-        :return: signed decimal latitude/longitude
-        :rtype: float
-        """
-
-        if not location_str:
-            return None
-
-        sphere = location_str[-1]
-        offset = 2 if sphere in ('N', 'S') else 3
-
-        location = int(location_str[:offset])
-        location += float(location_str[offset:offset + 5]) / 60
-
-        if sphere in ('S', 'W'):
-            location *= -1
-
-        return location
-
-    @staticmethod
     def _parse_protocol_specific(comment):
         """
         Parses the comment string from APRS messages.
