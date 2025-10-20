@@ -221,7 +221,6 @@ class Parser(metaclass=ParserBase):
         :return: dictionary containing the heading and ground speed in m/s
         :rtype: dict
         """
-
         if not heading or not speed:
             return {}
 
@@ -233,9 +232,6 @@ class Parser(metaclass=ParserBase):
         if hdg or gsp:
             data['heading'] = hdg
             data['ground_speed'] = gsp * KNOTS_TO_MS
-        else:
-            data['heading'] = None
-            data['ground_speed'] = None
 
         return data
 
