@@ -76,7 +76,6 @@ class ParserBase(type):
                 return ServerParser.parse_message(raw_message)
 
             try:
-                parser = cls.parsers[destto]
                 logger.debug('Using %s parser for %s', parser, raw_message)
             except KeyError:
                 logger.warn('Parser for a destto name %s not found; found: %s',
@@ -94,7 +93,6 @@ class ParserBase(type):
         except exceptions.ParserNotFoundError:
             raise
         except Exception as e:
-            msg = 'Failed to parse message: {}'.format(raw_message)
             logger.error(msg)
             logger.exception(e)
             raise exceptions.ParseError(msg)
