@@ -552,7 +552,7 @@ class Naviter(Parser):
             elif field.endswith('fpm'):  # vertical speed
                 data['vertical_speed'] = int(field[:-3]) * FEET_TO_METERS
             elif field.endswith('rot'):  # turn rate
-                data['turn_rate'] = float(field[:-3]) * HPM_TO_DEGS
+                data['turn_rate'] = HPM_TO_DEGS * float(field[:-3])
 
         return data
 
