@@ -565,17 +565,20 @@ class Naviter(Parser):
         :return: parsed information
         :rtype: dict
         """
-
-        flags = int(id_string[:4], 16)
-        return {
-            'uid': id_string,
-            'stealth': bool(flags & Naviter.FLAGS_STEALTH),
-            'do_not_track': bool(flags & Naviter.FLAGS_DO_NOT_TRACK),
-            'aircraft_type': constants.AirplaneType(
-                (flags & Naviter.FLAGS_AIRCRAFT_TYPE) >> 10),
-            'address_type': constants.AddressType(
-                (flags & Naviter.FLAGS_ADDRESS_TYPE) >> 4)
-        }
+        if not id_string:
+            return {}
+    
+        parsed_info = {}
+    
+        # Split by comma to get key-value pairs
+        pairs = id_string.split(',')
+    
+        for pair in pairs:
+            if '=' in pair:
+                key, value = pair.split('=', 1)  # Split only on first '=' in case value contains '='
+                parsed_info[key.strip()] = value.strip()
+    
+        return parsed_info
 
 
 class ServerParser(Parser):
